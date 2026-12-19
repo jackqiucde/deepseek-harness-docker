@@ -4,6 +4,8 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
+        # 基础镜像（如 Docker Hub 拉取受限，可在 .env 中设为 public.ecr.aws/docker/library/node:24-bookworm-slim）
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
         # 切换构建来源:
         #   source = 从 GitHub deepseek-harness master 分支源码编译（需 8~12 GiB 可用内存）
         #   npm    = 安装官方发布的 @deepseek-ai/dsh npm 包（几十秒完成、低内存）
@@ -11,7 +13,7 @@ services:
         DSH_GIT_REF: ${DSH_GIT_REF:-master}
         DSH_NPM_VERSION: ${DSH_NPM_VERSION:-latest}
         NPM_REGISTRY: ${NPM_REGISTRY:-}
-    image: deepseek-harness-auth:${BUILD_MODE:-npm}
+    image: ${IMAGE_NAME:-jackqiucde/deepseek-harness-docker:latest}
     container_name: deepseek-harness-auth
     restart: unless-stopped
     ports:

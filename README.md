@@ -28,9 +28,28 @@ deepseek-harness-docker/
 
 ---
 
-## 1. 构建镜像（支持两种模式切换）
+## 快速开始（直接拉取已发布的多架构镜像）
 
-> 说明：需确保已开启 Docker BuildKit（Docker 23+ 默认开启；旧版本可加 `DOCKER_BUILDKIT=1`）。
+Docker Hub 已发布支持 `linux/amd64` 与 `linux/arm64` 的预构建镜像 `jackqiucde/deepseek-harness-docker:latest`（对应版本 `0.3.0-rc.4`），无需本地编译即可一键启动：
+
+```bash
+docker run -d \
+  --name deepseek-harness-auth \
+  --restart unless-stopped \
+  -p 8080:8080 \
+  -e ADMIN_USERNAME=admin \
+  -e ADMIN_PASSWORD='YourStrongPassword!' \
+  -v dsh_auth_data:/data/auth \
+  -v dsh_home_data:/data/dsh \
+  -v dsh_workspace:/workspace \
+  jackqiucde/deepseek-harness-docker:latest
+```
+
+---
+
+## 1. 本地构建镜像（支持两种模式切换）
+
+> 说明：若环境无法直连 Docker Hub，可通过 `--build-arg NODE_IMAGE=public.ecr.aws/docker/library/node:24-bookworm-slim` 指定 AWS Public ECR 官方 Node 24 镜像。
 
 ### 方式 A：从 GitHub `master` 源码构建（严格对齐最新 `master`）
 

@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1.7
-
 ARG NODE_IMAGE=node:24-bookworm-slim
 # Build mode switch:
 #   source : clone & build https://github.com/deepseek-ai/deepseek-harness (default branch: master)
@@ -114,9 +112,7 @@ ENV NODE_ENV=production \
     DSH_BIN=/opt/dsh/bin/run-dsh.sh \
     DSH_HOME=/data/dsh \
     DSH_WORKSPACE=/workspace \
-    AUTH_DB_PATH=/data/auth/users.db \
-    COOKIE_SECURE=auto \
-    SHOW_AUTH_BAR=true
+    COOKIE_SECURE=auto
 
 USER node
 WORKDIR /workspace
