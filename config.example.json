@@ -1,0 +1,32 @@
+{
+  "admin": {
+    "username": "admin",
+    "displayName": "Administrator",
+    "password": "ChangeMe123!",
+    "syncOnStart": false
+  },
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8080,
+    "trustProxy": false
+  },
+  "database": {
+    "path": "/data/auth/users.db"
+  },
+  "session": {
+    "ttlHours": 168,
+    "cookieSecure": "auto"
+  },
+  "rateLimit": {
+    "maxAttempts": 10,
+    "windowMinutes": 15
+  },
+  "ui": {
+    "title": "DeepSeek Harness",
+    "showAuthBar": true
+  },
+  "dsh": {
+    "internalPort": 3080,
+    "publicUrl": ""
+  }
+}

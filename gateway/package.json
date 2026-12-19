@@ -1,0 +1,15 @@
+{
+  "name": "dsh-auth-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency authentication gateway and SQLite multi-user manager for DeepSeek Harness",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/gateway.test.js",
+    "hash-password": "node -e \"import('./src/crypto.js').then(({hashPassword})=>{const p=process.argv[1];if(!p){console.error('Usage: npm run hash-password -- <password>');process.exit(1)}console.log(hashPassword(p))})\""
+  }
+}

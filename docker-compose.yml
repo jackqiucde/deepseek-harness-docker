@@ -1,0 +1,57 @@
+services:
+  deepseek-harness:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # 切换构建来源:
+        #   source = 从 GitHub deepseek-harness master 分支源码编译（需 8~12 GiB 可用内存）
+        #   npm    = 安装官方发布的 @deepseek-ai/dsh npm 包（几十秒完成、低内存）
+        BUILD_MODE: ${BUILD_MODE:-npm}
+        DSH_GIT_REF: ${DSH_GIT_REF:-master}
+        DSH_NPM_VERSION: ${DSH_NPM_VERSION:-latest}
+        NPM_REGISTRY: ${NPM_REGISTRY:-}
+    image: deepseek-harness-auth:${BUILD_MODE:-npm}
+    container_name: deepseek-harness-auth
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    environment:
+      # --- 内置管理员账号（也支持通过 AUTH_CONFIG_FILE 挂载 JSON 配置文件）---
+      AUTH_CONFIG_FILE: ${AUTH_CONFIG_FILE:-}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      ADMIN_DISPLAY_NAME: ${ADMIN_DISPLAY_NAME:-Administrator}
+      # 设为 true 时，重启容器会用环境变量/配置文件中的密码覆盖内置 admin 密码
+      ADMIN_SYNC_ON_START: ${ADMIN_SYNC_ON_START:-false}
+
+      # --- 认证网关与反代选项 ---
+      PORT: "8080"
+      DSH_INTERNAL_PORT: "3080"
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
+      # 若前面挂了 Nginx / Caddy / Traefik (HTTPS)，请将 TRUST_PROXY 设为 true
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      SHOW_AUTH_BAR: ${SHOW_AUTH_BAR:-true}
+      MAX_LOGIN_ATTEMPTS: ${MAX_LOGIN_ATTEMPTS:-10}
+      APP_TITLE: ${APP_TITLE:-DeepSeek Harness}
+
+      # --- 可选：传递模型 API Key 给 DeepSeek Harness（也可登录后在页面 Settings -> Models 配置）---
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-}
+    volumes:
+      # SQLite 用户库与可选 config.json
+      - dsh_auth_data:/data/auth
+      # DeepSeek Harness 配置、模型凭据与历史会话 ($DSH_HOME)
+      - dsh_home_data:/data/dsh
+      # Agent 默认工作目录
+      - dsh_workspace:/workspace
+      # 如需使用配置文件而非环境变量配置 admin，可取消下面注释并在 .env 中设置 AUTH_CONFIG_FILE=/etc/dsh-auth/config.json：
+      # - ./config.json:/etc/dsh-auth/config.json:ro
+
+volumes:
+  dsh_auth_data:
+  dsh_home_data:
+  dsh_workspace:
