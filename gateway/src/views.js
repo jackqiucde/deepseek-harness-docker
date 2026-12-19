@@ -861,6 +861,10 @@ export function renderWidgetScript() {
   if (window.__DSH_AUTH_WIDGET_MOUNTED__) return;
   window.__DSH_AUTH_WIDGET_MOUNTED__ = true;
 
+  var STORAGE_KEY = 'dsh_auth_widget_pos_v1';
+  var MARGIN = 8;
+  var DRAG_THRESHOLD = 5;
+
   fetch('/_auth/api/me', { cache: 'no-store' })
     .then(function (res) {
       if (res.status === 401) { window.location.replace('/login'); return null; }
@@ -873,16 +877,19 @@ export function renderWidgetScript() {
 
       var host = document.createElement('div');
       host.id = 'dsh-auth-widget-host';
-      host.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:2147483647;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC",sans-serif;';
+      host.style.cssText = 'position:fixed;top:50px;right:14px;z-index:2147483647;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC",sans-serif;touch-action:none;';
       var shadow = host.attachShadow({ mode: 'open' });
 
       var style = document.createElement('style');
       style.textContent = [
-        '.wrap{position:relative;user-select:none;}',
-        '.pill{display:flex;align-items:center;gap:8px;padding:6px 11px;border-radius:999px;background:rgba(15,23,42,0.88);color:#f1f5f9;border:1px solid rgba(148,163,184,0.28);backdrop-filter:blur(8px);cursor:pointer;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,0.28);transition:opacity .15s,transform .15s;opacity:.82;}',
+        '.wrap{position:relative;user-select:none;-webkit-user-select:none;}',
+        '.pill{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:999px;background:rgba(15,23,42,0.88);color:#f1f5f9;border:1px solid rgba(148,163,184,0.28);backdrop-filter:blur(8px);cursor:grab;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,0.28);transition:opacity .15s,box-shadow .15s;opacity:.84;touch-action:none;}',
         '.pill:hover,.wrap.open .pill{opacity:1;}',
-        '.avatar{width:20px;height:20px;border-radius:50%;background:#4d6bfe;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;}',
-        '.menu{position:absolute;right:0;bottom:40px;min-width:180px;background:#121a2f;border:1px solid rgba(148,163,184,0.25);border-radius:10px;padding:6px;box-shadow:0 16px 40px rgba(0,0,0,0.45);display:none;flex-direction:column;gap:2px;}',
+        '.wrap.dragging .pill{cursor:grabbing;opacity:1;box-shadow:0 12px 28px rgba(0,0,0,0.42);}',
+        '.avatar{width:20px;height:20px;border-radius:50%;background:#4d6bfe;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;}',
+        '.label{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+        '@media (max-width:640px){.pill{padding:5px 8px;gap:5px;}.label{max-width:64px;}}',
+        '.menu{position:absolute;right:0;top:40px;min-width:180px;background:#121a2f;border:1px solid rgba(148,163,184,0.25);border-radius:10px;padding:6px;box-shadow:0 16px 40px rgba(0,0,0,0.45);display:none;flex-direction:column;gap:2px;}',
         '.wrap.open .menu{display:flex;}',
         '.head{padding:6px 10px 8px;border-bottom:1px solid rgba(148,163,184,0.16);margin-bottom:4px;}',
         '.name{font-size:13px;font-weight:600;color:#f8fafc;}',
@@ -938,29 +945,145 @@ export function renderWidgetScript() {
       var pill = document.createElement('button');
       pill.type = 'button';
       pill.className = 'pill';
-      pill.title = '账号菜单';
+      pill.title = '账号菜单（可拖动位置）';
       var av = document.createElement('span');
       av.className = 'avatar';
       av.textContent = (user.username || 'U').slice(0, 1).toUpperCase();
       var label = document.createElement('span');
+      label.className = 'label';
       label.textContent = user.username;
       pill.appendChild(av);
       pill.appendChild(label);
-
-      pill.addEventListener('click', function (e) {
-        e.stopPropagation();
-        wrap.classList.toggle('open');
-      });
-
-      document.addEventListener('click', function () {
-        wrap.classList.remove('open');
-      });
 
       wrap.appendChild(menu);
       wrap.appendChild(pill);
       shadow.appendChild(style);
       shadow.appendChild(wrap);
       document.body.appendChild(host);
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function applyPosition(left, top) {
+        var rect = host.getBoundingClientRect();
+        var maxLeft = Math.max(MARGIN, window.innerWidth - rect.width - MARGIN);
+        var maxTop = Math.max(MARGIN, window.innerHeight - rect.height - MARGIN);
+        var x = Math.round(clamp(left, MARGIN, maxLeft));
+        var y = Math.round(clamp(top, MARGIN, maxTop));
+        host.style.left = x + 'px';
+        host.style.top = y + 'px';
+        host.style.right = 'auto';
+        host.style.bottom = 'auto';
+        return { x: x, y: y };
+      }
+
+      function updateMenuDirection() {
+        var rect = host.getBoundingClientRect();
+        var openDown = rect.top + rect.height / 2 < window.innerHeight / 2;
+        var alignLeft = rect.left + rect.width / 2 < window.innerWidth / 2;
+        if (openDown) {
+          menu.style.top = (rect.height + 8) + 'px';
+          menu.style.bottom = 'auto';
+        } else {
+          menu.style.bottom = (rect.height + 8) + 'px';
+          menu.style.top = 'auto';
+        }
+        if (alignLeft) {
+          menu.style.left = '0';
+          menu.style.right = 'auto';
+        } else {
+          menu.style.right = '0';
+          menu.style.left = 'auto';
+        }
+      }
+
+      function restorePosition() {
+        var saved = null;
+        try {
+          saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        } catch (e) {}
+        if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
+          applyPosition(saved.x, saved.y);
+        } else {
+          var rect = host.getBoundingClientRect();
+          applyPosition(window.innerWidth - rect.width - 14, 50);
+        }
+      }
+
+      restorePosition();
+
+      var dragState = null;
+      var suppressNextClick = false;
+
+      pill.addEventListener('pointerdown', function (e) {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        var rect = host.getBoundingClientRect();
+        dragState = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          originLeft: rect.left,
+          originTop: rect.top,
+          moved: false
+        };
+        try { pill.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+
+      pill.addEventListener('pointermove', function (e) {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        var dx = e.clientX - dragState.startX;
+        var dy = e.clientY - dragState.startY;
+        if (!dragState.moved) {
+          if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+          dragState.moved = true;
+          wrap.classList.add('dragging');
+          wrap.classList.remove('open');
+        }
+        applyPosition(dragState.originLeft + dx, dragState.originTop + dy);
+      });
+
+      function endDrag(e) {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        var wasDragged = dragState.moved;
+        try { pill.releasePointerCapture(e.pointerId); } catch (err) {}
+        dragState = null;
+        wrap.classList.remove('dragging');
+        if (wasDragged) {
+          suppressNextClick = true;
+          var rect = host.getBoundingClientRect();
+          var pos = applyPosition(rect.left, rect.top);
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(pos)); } catch (err) {}
+          setTimeout(function () { suppressNextClick = false; }, 0);
+        }
+      }
+
+      pill.addEventListener('pointerup', endDrag);
+      pill.addEventListener('pointercancel', endDrag);
+
+      pill.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (suppressNextClick) {
+          suppressNextClick = false;
+          return;
+        }
+        updateMenuDirection();
+        wrap.classList.toggle('open');
+      });
+
+      menu.addEventListener('click', function (e) {
+        e.stopPropagation();
+      });
+
+      document.addEventListener('click', function () {
+        wrap.classList.remove('open');
+      });
+
+      window.addEventListener('resize', function () {
+        var rect = host.getBoundingClientRect();
+        applyPosition(rect.left, rect.top);
+        if (wrap.classList.contains('open')) updateMenuDirection();
+      });
     })
     .catch(function () {});
 })();

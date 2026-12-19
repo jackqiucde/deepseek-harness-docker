@@ -287,6 +287,17 @@ test('full gateway flow: login, proxy, host/origin fence, websocket, multi-user 
     // Ensure internal dsh-auth cookie is NOT exposed to browser
     assert.equal(extractCookie(homeRes.headers['set-cookie'], 'dsh-auth-'), null)
 
+    // 5a. Widget script is valid JS, defaults to top:50px, and supports pointer dragging
+    const widgetRes = await httpRequest({
+      port: gateway.port,
+      path: '/_auth/widget.js',
+      headers: { host: extHost, cookie: adminCookie },
+    })
+    assert.equal(widgetRes.status, 200)
+    assert.doesNotThrow(() => new Function(widgetRes.body))
+    assert.match(widgetRes.body, /top:50px/)
+    assert.match(widgetRes.body, /pointerdown/)
+
     // 5b. Cross-site top-level link navigation (e.g. clicking link from NPM/bookmarks) is allowed,
     // while cross-site iframe/fetch remains blocked (403)
     const crossSiteNav = await httpRequest({
