@@ -219,6 +219,12 @@ export class DshProxy {
       const upstreamHost = `${this.dshRunner.host}:${this.dshRunner.port}`
       const method = (req.method || 'GET').toUpperCase()
       const shouldInjectWidget = this.config.showAuthBar && method === 'GET' && isHtmlIndexPath(pathname)
+      const isCrossSiteTopLevelNav =
+        (method === 'GET' || method === 'HEAD') &&
+        !pathname.startsWith('/api') &&
+        req.headers['sec-fetch-site'] === 'cross-site' &&
+        req.headers['sec-fetch-mode'] === 'navigate' &&
+        req.headers['sec-fetch-dest'] === 'document'
 
       const headers = {}
       const connTokens = new Set()
@@ -235,6 +241,7 @@ export class DshProxy {
         if (HOP_BY_HOP_HEADERS.has(lower) || connTokens.has(lower)) continue
         if (lower === 'host' || lower === 'origin' || lower === 'cookie') continue
         if (shouldInjectWidget && lower === 'accept-encoding') continue
+        if (isCrossSiteTopLevelNav && lower === 'sec-fetch-site') continue
         headers[lower] = value
       }
 

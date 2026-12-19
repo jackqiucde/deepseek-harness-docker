@@ -35,6 +35,11 @@ async function startMockDshServer() {
       res.end('origin fence rejected')
       return
     }
+    if (req.headers['sec-fetch-site'] === 'cross-site') {
+      res.writeHead(403)
+      res.end('cross-site fence rejected')
+      return
+    }
 
     const url = new URL(req.url || '/', `http://${expectedHost}`)
 
@@ -281,6 +286,37 @@ test('full gateway flow: login, proxy, host/origin fence, websocket, multi-user 
     assert.match(homeRes.body, /\/_auth\/widget\.js/)
     // Ensure internal dsh-auth cookie is NOT exposed to browser
     assert.equal(extractCookie(homeRes.headers['set-cookie'], 'dsh-auth-'), null)
+
+    // 5b. Cross-site top-level link navigation (e.g. clicking link from NPM/bookmarks) is allowed,
+    // while cross-site iframe/fetch remains blocked (403)
+    const crossSiteNav = await httpRequest({
+      port: gateway.port,
+      path: '/',
+      headers: {
+        host: extHost,
+        cookie: adminCookie,
+        accept: 'text/html',
+        'sec-fetch-site': 'cross-site',
+        'sec-fetch-mode': 'navigate',
+        'sec-fetch-dest': 'document',
+      },
+    })
+    assert.equal(crossSiteNav.status, 200)
+    assert.match(crossSiteNav.body, /DSH_APP_OK/)
+
+    const crossSiteIframe = await httpRequest({
+      port: gateway.port,
+      path: '/',
+      headers: {
+        host: extHost,
+        cookie: adminCookie,
+        accept: 'text/html',
+        'sec-fetch-site': 'cross-site',
+        'sec-fetch-mode': 'navigate',
+        'sec-fetch-dest': 'iframe',
+      },
+    })
+    assert.equal(crossSiteIframe.status, 403)
 
     // 6. Proxy POST /api/echo with matching external Origin succeeds; cross-origin gets 403
     const rpcOk = await httpRequest({
